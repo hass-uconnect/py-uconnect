@@ -14,7 +14,7 @@ class UconnectConnectionError(UconnectError):
 
 
 class AuthenticationError(UconnectError):
-    """Login failed (wrong credentials, account problems, token exchange errors)"""
+    """The login site rejected the login (wrong credentials, account problems)"""
 
 
 class PinAuthenticationError(AuthenticationError):

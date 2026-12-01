@@ -131,8 +131,14 @@ async def _exchange_token(
         json={"gigya_token": id_token},
     )
 
+    # Not an AuthenticationError: the login site accepted the email and
+    # password by then, another password would not help
     if 400 <= status < 500:
-        raise AuthenticationError(f"token exchange rejected: HTTP {status}: {r}")
+        raise APIError(
+            f"token exchange rejected: HTTP {status}: {r}",
+            status=status,
+            url=brand.token_url,
+        )
 
     token = r.get("Token") if isinstance(r, dict) else None
     identity_id = r.get("IdentityId") if isinstance(r, dict) else None
@@ -172,10 +178,6 @@ async def _cognito_credentials(
     )
 
     if status != 200 or not isinstance(r, dict):
-        error = r.get("__type", "") if isinstance(r, dict) else ""
-        if "NotAuthorized" in error or "ResourceNotFound" in error:
-            raise AuthenticationError(f"Cognito rejected the identity: {r}")
-
         raise APIError(
             f"GetCredentialsForIdentity: HTTP {status}: {r}", status=status, url=url
         )
