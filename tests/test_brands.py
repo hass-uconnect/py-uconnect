@@ -47,4 +47,4 @@ async def test_latam_login(http: MockSession) -> None:
 
     assert api.uid == UID
     (login,) = http.calls_to("POST", gigya_url(JEEP_LATAM, "accounts.login"))
-    assert login.query["APIKey"] == JEEP_LATAM.login_api_key
+    assert login.form["APIKey"] == JEEP_LATAM.login_api_key

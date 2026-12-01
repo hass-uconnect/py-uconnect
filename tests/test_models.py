@@ -55,6 +55,26 @@ def test_get_int(value: object, expected: int | None) -> None:
     assert get_int({"a": value}, "a") == expected
 
 
+@pytest.mark.parametrize(
+    "value", ["NaN", "inf", "-Infinity", float("nan"), float("inf")]
+)
+def test_numbers_have_to_be_finite(value: object) -> None:
+    assert get_float({"k": value}, "k") is None
+    assert get_int({"k": value}, "k") is None
+
+
+@pytest.mark.parametrize("value", [1e19, -1e19, "99999999999999999", "NaN"])
+def test_timestamp_out_of_range(value: object) -> None:
+    v = Vehicle(vin=EV_VIN)
+
+    apply_vehicle_info(v, {"timestamp": value})
+    apply_remote_status(v, {"timestamp": value})
+
+    assert v.timestamp_info is None
+    assert v.timestamp_status is None
+    assert parse_location({"timeStamp": value}).updated is None
+
+
 def test_get_str_keeps_numeric_strings() -> None:
     assert get_str({"a": "500"}, "a") == "500"
     assert get_str({"a": 500}, "a") == "500"

@@ -38,14 +38,20 @@ async def test_login(http: MockSession, api: API) -> None:
     assert bootstrap.query == {"apiKey": BRAND.login_api_key}
 
     (login,) = http.calls_to("POST", gigya_url(BRAND, "accounts.login"))
-    assert login.query["loginID"] == "user@example.com"
-    assert login.query["password"] == "secret"
-    assert login.query["APIKey"] == BRAND.login_api_key
+    assert login.form["loginID"] == "user@example.com"
+    assert login.form["password"] == "secret"
+    assert login.form["APIKey"] == BRAND.login_api_key
+    assert login.form["sessionExpiration"] == "300"
+    # Nothing in the URL: it is logged by servers and shown in errors
+    assert login.query == {}
+    # A redirect would repeat the body to another host
+    assert not any(c.allow_redirects for c in http.calls)
     # Cookies set by the bootstrap call are sent along
     assert login.cookies == {"gmid": "GMID"}
 
     (jwt,) = http.calls_to("POST", gigya_url(BRAND, "accounts.getJWT"))
-    assert jwt.query["login_token"] == "LOGIN-TOKEN"
+    assert jwt.form["login_token"] == "LOGIN-TOKEN"
+    assert jwt.query == {}
     assert jwt.cookies == {"gmid": "GMID"}
 
     (token,) = http.calls_to("POST", BRAND.token_url)
@@ -94,10 +100,15 @@ async def test_login_gigya_http_error_is_not_auth_error(
 
 async def test_login_token_exchange_rejected(http: MockSession, api: API) -> None:
     mock_login(http, skip=("token",))
-    http.post(BRAND.token_url, status=401, payload={"message": "Unauthorized"})
+    http.post(BRAND.token_url, status=403, payload={"message": "INVALID_TOKEN"})
 
-    with pytest.raises(AuthenticationError, match="token exchange"):
+    # The email and password were accepted: not an authentication error, which
+    # would have applications ask for the password again
+    with pytest.raises(APIError, match=r"token exchange.*INVALID_TOKEN") as err:
         await api.login()
+
+    assert not isinstance(err.value, AuthenticationError)
+    assert err.value.status == 403
 
 
 async def test_login_token_exchange_server_error(http: MockSession, api: API) -> None:
@@ -118,8 +129,10 @@ async def test_login_cognito_not_authorized(http: MockSession, api: API) -> None
         payload={"__type": "NotAuthorizedException", "message": "Invalid token"},
     )
 
-    with pytest.raises(AuthenticationError, match="Cognito"):
+    with pytest.raises(APIError, match="NotAuthorizedException") as err:
         await api.login()
+
+    assert not isinstance(err.value, AuthenticationError)
 
 
 async def test_login_cognito_malformed_response(http: MockSession, api: API) -> None:
