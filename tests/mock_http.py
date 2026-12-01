@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json as jsonlib
 import re
+import urllib.parse
 from dataclasses import dataclass, field
 from http.cookies import SimpleCookie
 from types import TracebackType
@@ -24,6 +25,7 @@ class Call:
     headers: dict[str, str]
     body: bytes | None
     cookies: dict[str, str] | None
+    allow_redirects: bool = True
 
     @property
     def json(self) -> Any:
@@ -32,6 +34,12 @@ class Call:
     @property
     def query(self) -> dict[str, str]:
         return dict(self.url.query)
+
+    @property
+    def form(self) -> dict[str, str]:
+        """The fields of a form-encoded body"""
+
+        return dict(urllib.parse.parse_qsl((self.body or b"").decode()))
 
 
 @dataclass
@@ -158,16 +166,17 @@ class MockSession:
         *,
         params: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
-        data: bytes | None = None,
+        data: bytes | dict[str, str] | None = None,
         json: Any = None,
         cookies: dict[str, str] | None = None,
         timeout: Any = None,
+        allow_redirects: bool = True,
     ) -> _RequestContext:
         u = URL(url) if isinstance(url, str) else url
         if params:
             u = u.update_query({k: str(v) for k, v in params.items()})
 
-        body = data if data is not None else None
+        body = urllib.parse.urlencode(data).encode() if isinstance(data, dict) else data
         if json is not None:
             body = jsonlib.dumps(json).encode()
 
@@ -179,6 +188,7 @@ class MockSession:
                 headers=dict(headers or {}),
                 body=body,
                 cookies=dict(cookies) if cookies is not None else None,
+                allow_redirects=allow_redirects,
             ),
         )
 

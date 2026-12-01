@@ -38,14 +38,20 @@ async def test_login(http: MockSession, api: API) -> None:
     assert bootstrap.query == {"apiKey": BRAND.login_api_key}
 
     (login,) = http.calls_to("POST", gigya_url(BRAND, "accounts.login"))
-    assert login.query["loginID"] == "user@example.com"
-    assert login.query["password"] == "secret"
-    assert login.query["APIKey"] == BRAND.login_api_key
+    assert login.form["loginID"] == "user@example.com"
+    assert login.form["password"] == "secret"
+    assert login.form["APIKey"] == BRAND.login_api_key
+    assert login.form["sessionExpiration"] == "300"
+    # Nothing in the URL: it is logged by servers and shown in errors
+    assert login.query == {}
+    # A redirect would repeat the body to another host
+    assert not any(c.allow_redirects for c in http.calls)
     # Cookies set by the bootstrap call are sent along
     assert login.cookies == {"gmid": "GMID"}
 
     (jwt,) = http.calls_to("POST", gigya_url(BRAND, "accounts.getJWT"))
-    assert jwt.query["login_token"] == "LOGIN-TOKEN"
+    assert jwt.form["login_token"] == "LOGIN-TOKEN"
+    assert jwt.query == {}
     assert jwt.cookies == {"gmid": "GMID"}
 
     (token,) = http.calls_to("POST", BRAND.token_url)

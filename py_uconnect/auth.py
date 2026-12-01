@@ -60,8 +60,14 @@ async def _send(
     **kwargs: Any,
 ) -> tuple[int, Any]:
     try:
+        # No login step redirects: the credentials only go to the host asked
         async with session.request(
-            method, url, timeout=timeout, cookies=cookies, **kwargs
+            method,
+            url,
+            timeout=timeout,
+            cookies=cookies,
+            allow_redirects=False,
+            **kwargs,
         ) as resp:
             text = await resp.text()
             if cookies is not None:
@@ -81,14 +87,17 @@ async def _gigya(
     cookies: dict[str, str],
 ) -> dict[str, Any]:
     url = f"{brand.login_url}/{call}"
+    # The parameters of a POST hold the password or a session token. They are
+    # sent in the body: a URL ends up in server logs and in error messages.
+    values = {k: str(v) for k, v in params.items()}
     status, r = await _send(
         session,
         method,
         url,
         timeout,
         cookies=cookies,
-        params=params,
         headers={"User-Agent": USER_AGENT},
+        **({"params": values} if method == "GET" else {"data": values}),
     )
 
     if status != 200 or not isinstance(r, dict):
