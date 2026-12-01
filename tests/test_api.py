@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -544,6 +545,22 @@ async def test_pin_auth(http: MockSession, api: API) -> None:
     assert call.json == {"pin": base64.b64encode(PIN.encode()).decode()}
     assert call.headers["x-api-key"] == BRAND.mfa.key
     assert call.headers["Authorization"].startswith("AWS4-HMAC-SHA256")
+
+
+async def test_pin_token_is_not_logged(
+    http: MockSession, api: API, caplog: pytest.LogCaptureFixture
+) -> None:
+    mock_login(http)
+    mock_pin_auth(http)
+    http.get(vehicle_url("v1", "vhr/"), payload={"report": "REPORT"})
+
+    with caplog.at_level(logging.DEBUG, logger="py_uconnect"):
+        await api.pin_auth()
+        await api.get_vehicle_health_report(VIN)
+
+    assert "pin/authenticate/: HTTP 200" in caplog.text
+    assert PIN_TOKEN not in caplog.text
+    assert "REPORT" in caplog.text
 
 
 async def test_pin_auth_token_is_cached(http: MockSession, api: API) -> None:

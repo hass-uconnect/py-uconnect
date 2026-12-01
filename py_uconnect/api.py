@@ -207,6 +207,7 @@ class API:
         params: dict[str, Any] | None = None,
         body: Any = None,
         _retry: bool = True,
+        _log_body: bool = True,
     ) -> Any:
         """Sends a signed request to the API and returns the decoded JSON response.
 
@@ -247,14 +248,26 @@ class API:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise UconnectConnectionError(f"{method} {url.path}: {err!r}") from err
 
-        _LOGGER.debug("%s %s: HTTP %s: %s", method, url.path, status, text)
+        _LOGGER.debug(
+            "%s %s: HTTP %s: %s",
+            method,
+            url.path,
+            status,
+            text if _log_body else "(not logged)",
+        )
         r = parse_json(text) if text else None
 
         if _retry and _is_expired_token_error(status, r if r is not None else text):
             _LOGGER.debug("Credentials expired, logging in again")
             self._credentials = None
             return await self.request(
-                method, path, endpoint=endpoint, params=params, body=body, _retry=False
+                method,
+                path,
+                endpoint=endpoint,
+                params=params,
+                body=body,
+                _retry=False,
+                _log_body=_log_body,
             )
 
         if status >= 400:
@@ -536,6 +549,8 @@ class API:
                 f"/v1/accounts/{{uid}}/{sdp}/pin/authenticate/",
                 endpoint=self.brand.mfa,
                 body={"pin": base64.b64encode(self.pin.encode()).decode()},
+                # The answer is the token that authorizes remote commands
+                _log_body=False,
             )
         except APIError as err:
             if err.status is not None and 400 <= err.status < 500:
