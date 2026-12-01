@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A token exchange or a Cognito call rejected after the login site accepted
+  the email and password raises `APIError`, no longer `AuthenticationError`:
+  another password does not help there, and applications took it for a wrong
+  one (hass-uconnect asked to re-authenticate during the backend outage of
+  20 November 2026). `AuthenticationError` is now only raised for what the
+  login site itself refuses.
+- The `uconnect` command asks for the password, and for the PIN of a
+  command, when they are not given, so they need not be on the command line.
+
+### Fixed
+
+- The login sent the email and password in the URL of the request instead
+  of its body. The URL is logged by servers, and was part of the error
+  raised when the login host answered with too many redirects. The login
+  requests no longer follow redirects.
+- The debug log held the answer of the PIN authentication, the token that
+  authorizes remote commands. Its body is no longer logged.
+- A number sent as `NaN` or infinite, or a timestamp no date can hold, made
+  the parsers raise an error that is not a `UconnectError`, failing the whole
+  `Client.refresh()`. Such values are now read as missing.
+
 ## 1.0.3
 
 ### Fixed
