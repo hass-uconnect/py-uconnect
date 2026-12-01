@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
@@ -76,9 +77,12 @@ def get_float(d: Any, *keys: str | int) -> float | None:
         return None
 
     try:
-        return float(v)
+        f = float(v)
     except (TypeError, ValueError):
         return None
+
+    # NaN and the infinities are not values of a vehicle
+    return f if math.isfinite(f) else None
 
 
 def get_int(d: Any, *keys: str | int) -> int | None:
@@ -118,7 +122,14 @@ def get_timestamp(d: Any, *keys: str | int) -> datetime | None:
     """Gets a nested millisecond Unix timestamp as a UTC datetime"""
 
     v = get_float(d, *keys)
-    return datetime.fromtimestamp(v / 1000, UTC) if v is not None else None
+    if v is None:
+        return None
+
+    try:
+        return datetime.fromtimestamp(v / 1000, UTC)
+    except (ValueError, OverflowError, OSError):
+        # Beyond the dates a datetime can hold
+        return None
 
 
 def _non_negative(v: int | None) -> int | None:
