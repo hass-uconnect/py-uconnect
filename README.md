@@ -230,13 +230,17 @@ logging.getLogger("py_uconnect").setLevel(logging.DEBUG)
 ## Command line
 
 ```sh
-export UCONNECT_BRAND=FIAT_EU UCONNECT_EMAIL=foo@bar.com UCONNECT_PASSWORD=very_secret
+export UCONNECT_BRAND=FIAT_EU UCONNECT_EMAIL=foo@bar.com
 
 uconnect vehicles                       # vehicles and their state as JSON
 uconnect get get_vehicle_health_report VIN
-uconnect --pin 1234 command VIN RDL     # lock the doors and wait for the result
+uconnect command VIN RDL                # lock the doors and wait for the result
 uconnect raw GET '/v1/accounts/{uid}/vehicles/VIN/vhr/'
 ```
+
+The password, and the PIN for `command`, are asked for. To run unattended set
+`UCONNECT_PASSWORD` and `UCONNECT_PIN`; `--password` and `--pin` work too, but
+the command line of a process can be read by the other users of the machine.
 
 `python -m py_uconnect` works the same. Run `uconnect --help` for all options.
 

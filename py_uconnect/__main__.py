@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import getpass
 import inspect
 import json
 import logging
@@ -40,7 +41,8 @@ def _parser() -> argparse.ArgumentParser:
         prog="uconnect",
         description="Query and control FCA/Stellantis vehicles via the Uconnect "
         "cloud. Credentials can also be passed as UCONNECT_EMAIL, "
-        "UCONNECT_PASSWORD, UCONNECT_PIN and UCONNECT_BRAND environment variables.",
+        "UCONNECT_PASSWORD, UCONNECT_PIN and UCONNECT_BRAND environment variables. "
+        "The password, and the PIN of a command, are asked for when not given.",
     )
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument(
@@ -118,9 +120,18 @@ def main() -> None:
 
     args = _parser().parse_args()
 
-    missing = [x for x in ("brand", "email", "password") if not getattr(args, x)]
+    missing = [x for x in ("brand", "email") if not getattr(args, x)]
     if missing:
         _parser().error(f"missing {', '.join(missing)}")
+
+    # Asked for when not given: the command line of a process can be read by
+    # the other users of the machine
+    if not args.password:
+        args.password = getpass.getpass("Password: ")
+    if not args.password:
+        _parser().error("missing password")
+    if args.action == "command" and not args.pin:
+        args.pin = getpass.getpass("PIN: ")
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING)
 
