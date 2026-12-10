@@ -51,6 +51,8 @@ WEEK_MS = 7 * 24 * 3600 * 1000
 
 # (API method, args, HTTP method, URL, request body, query)
 ENDPOINTS: list[tuple[str, tuple[Any, ...], str, str, Any, dict[str, str]]] = [
+    # No trailing slash, like the web portal
+    ("get_vehicle_info_v2", (VIN,), "GET", vehicle_url("v2", "status"), None, {}),
     ("get_remote_status", (VIN,), "GET", vehicle_url("v1", "remote/status/"), None, {}),
     (
         "get_vehicle_location",

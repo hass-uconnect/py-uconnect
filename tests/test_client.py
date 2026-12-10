@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -100,6 +101,10 @@ async def test_refresh(http: MockSession, client: Client) -> None:
     assert v2.location is not None
     assert v2.location.latitude == 42.3
 
+    # The status of the EV has its battery, the other vehicle is not electric
+    assert not http.calls_to("GET", vehicle_url("v2", "status"))
+    assert not http.calls_to("GET", vehicle_url("v2", "status", VIN2))
+
 
 async def test_refresh_uses_v4_status_for_cpcoop(
     http: MockSession, client: Client
@@ -171,6 +176,139 @@ async def test_refresh_raises_auth_errors(http: MockSession, client: Client) -> 
 
     with pytest.raises(AuthenticationError):
         await client.refresh()
+
+
+# v2 status
+
+V2_STATUS_URL = vehicle_url("v2", "status")
+DEEPREFRESH = {"service": "DEEPREFRESH", "vehicleCapable": True, "serviceEnabled": True}
+
+
+def v2_status(soc: float, timestamp: int) -> dict[str, Any]:
+    """A v2 status as returned for a 2025 Fiat Grande Panda"""
+
+    return {
+        "evInfo": {
+            "battery": {
+                "stateOfCharge": soc,
+                "distanceToEmpty": {"value": 80, "unit": "km"},
+                "chargingStatus": "CHARGING",
+                "plugInStatus": True,
+                "timeToFullyChargeL2": 120,
+            }
+        },
+        "timestamp": timestamp,
+    }
+
+
+def v3_status(soc: float | None, timestamp: int) -> dict[str, Any]:
+    ev: dict[str, Any] = {"chargePowerPreference": "LEVEL_THREE"}
+    if soc is not None:
+        ev["battery"] = {"stateOfCharge": soc}
+
+    return {
+        "vehicleInfo": {"odometer": {"odometer": {"value": "1200", "unit": "km"}}},
+        "evInfo": ev,
+        "timestamp": timestamp,
+    }
+
+
+async def test_refresh_completes_status_with_v2(
+    http: MockSession, client: Client
+) -> None:
+    mock_login(http)
+    http.get(
+        VEHICLES_URL,
+        payload={"vehicles": [{"vin": VIN, "fuelType": "E"}]},
+        repeat=True,
+    )
+
+    # The v3 status has no battery: the EV data comes from v2
+    mock_vehicle(http, VIN, v3_status(None, 1000), {}, {})
+    http.get(V2_STATUS_URL, payload=v2_status(38, 2000))
+    await client.refresh()
+
+    v = client.vehicles[VIN]
+    assert v.state_of_charge == 38
+    assert v.distance_to_empty == 80
+    assert v.distance_to_empty_unit == "km"
+    assert v.charging is True
+    assert v.plugged_in is True
+    assert v.time_to_fully_charge_l2 == 120
+    assert v.charging_level_preference == ChargingLevel.LEVEL_THREE
+    assert v.odometer == 1200
+    assert v.timestamp_info == datetime.fromtimestamp(2, UTC)
+
+    # After a deep refresh the v3 status has a more recent battery
+    mock_vehicle(http, VIN, v3_status(45, 3000), {}, {})
+    http.get(V2_STATUS_URL, payload=v2_status(40, 2500))
+    await client.refresh()
+    assert v.state_of_charge == 45
+    # The battery is not mixed from two statuses of different times
+    assert v.distance_to_empty is None
+    assert v.timestamp_info == datetime.fromtimestamp(3, UTC)
+
+    # ... until the v2 one is more recent
+    mock_vehicle(http, VIN, v3_status(45, 3000), {}, {})
+    http.get(V2_STATUS_URL, payload=v2_status(50, 4000))
+    await client.refresh()
+    assert v.state_of_charge == 50
+    assert v.charging_level_preference == ChargingLevel.LEVEL_THREE
+
+    assert len(http.calls_to("GET", V2_STATUS_URL)) == 3
+
+
+async def test_refresh_reads_v2_only_for_vehicles_that_may_be_electric(
+    http: MockSession, client: Client
+) -> None:
+    mock_login(http)
+    http.get(VEHICLES_URL, payload={"vehicles": [{"vin": VIN, "fuelType": "G"}]})
+    mock_vehicle(http, VIN, {}, {}, {})
+
+    await client.refresh()
+
+    assert client.vehicles[VIN].state_of_charge is None
+    assert not http.calls_to("GET", V2_STATUS_URL)
+
+
+async def test_refresh_v2_when_status_unsupported(
+    http: MockSession, client: Client
+) -> None:
+    mock_login(http)
+    http.get(
+        VEHICLES_URL, payload={"vehicles": [{"vin": VIN, "services": [DEEPREFRESH]}]}
+    )
+    mock_vehicle(http, VIN, 404, {}, {})
+    http.get(V2_STATUS_URL, payload=v2_status(38, 2000))
+
+    await client.refresh()
+
+    v = client.vehicles[VIN]
+    assert v.state_of_charge == 38
+    assert v.raw_info == v2_status(38, 2000)
+
+
+@pytest.mark.parametrize(("status", "calls"), [(403, 1), (404, 1), (500, 2)])
+async def test_refresh_v2_errors(
+    http: MockSession, client: Client, status: int, calls: int
+) -> None:
+    mock_login(http)
+    http.get(
+        VEHICLES_URL,
+        payload={"vehicles": [{"vin": VIN, "services": [DEEPREFRESH]}]},
+        repeat=True,
+    )
+    mock_vehicle(http, VIN, v3_status(None, 1000), {}, {})
+    mock_vehicle(http, VIN, v3_status(None, 1000), {}, {})
+    http.get(V2_STATUS_URL, status=status, payload={"message": "error"}, repeat=True)
+
+    await client.refresh()
+    await client.refresh()
+
+    # Not supported by the vehicle: not asked again
+    assert len(http.calls_to("GET", V2_STATUS_URL)) == calls
+    assert client.vehicles[VIN].odometer == 1200
+    assert client.vehicles[VIN].state_of_charge is None
 
 
 # Commands

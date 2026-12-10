@@ -15,7 +15,7 @@ from .exceptions import (
 )
 from .models import ChargingLevel, Location, TheftAlarmSuppression, Vehicle
 
-__version__ = "1.0.5"
+__version__ = "1.0.6"
 
 __all__ = [
     "API",
