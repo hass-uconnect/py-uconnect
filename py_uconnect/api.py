@@ -376,6 +376,18 @@ class API:
 
         raise AssertionError("unreachable")
 
+    async def get_vehicle_info_v2(self, vin: str) -> JSON:
+        """Gets the vehicle status from the older v2 endpoint, in the format of
+        :meth:`get_vehicle_info`.
+
+        The apps no longer use it, the web portal does. Some vehicles (e.g. the
+        2025 Fiat Grande Panda) report their EV battery only there, and an
+        almost empty v3 status. :class:`py_uconnect.Client` reads it for them.
+        """
+
+        # Without the trailing slash, like the web portal
+        return await self._get("v2", vin, "status")
+
     async def get_remote_status(self, vin: str) -> JSON:
         """Gets the state of doors, windows, trunk, liftgate, engine, climate..."""
 

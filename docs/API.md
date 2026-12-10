@@ -71,6 +71,7 @@ host unless noted.
 | GET | `/v4/accounts/{uid}/vehicles/?stage=ALL&sdp=ALL&brand=<code>` | `list_vehicles` | Items include `services`, `sdp` and may include `vehicleInfo`, `phevInfo`, `location` |
 | GET | `/v3/accounts/{uid}/vehicles/{vin}/status/` | `get_vehicle_info` | `vehicleInfo` and `evInfo` (including schedules) |
 | GET | `/v4/accounts/{uid}/vehicles/{vin}/status/` | `get_vehicle_info(vin, "v4")` | Used for vehicles with the `CPCOOP` service |
+| GET | `/v2/accounts/{uid}/vehicles/{vin}/status` | `get_vehicle_info_v2` | Not used by the apps, used by the web portal (no trailing slash). Same format. Some EVs (2025 Fiat Grande Panda) report `evInfo.battery` only here; their v3 status is almost empty except shortly after a deep refresh. `Client.refresh()` reads it for EVs whose v3/v4 status has no state of charge |
 | GET | `/v1/accounts/{uid}/vehicles/{vin}/remote/status/` | `get_remote_status` | Doors, windows, sunroof, trunk, liftgate, engine, climate. States: `LOCKED`, `UNLOCKED`, `OPENED`, `CLOSED`, `ON`, `OFF`, `AUTO`, `NA` |
 | GET | `/v1/accounts/{uid}/vehicles/{vin}/location/lastknown/` | `get_vehicle_location` | |
 | GET | `/v1/accounts/{uid}/vehicles/{vin}/vhr/` | `get_vehicle_health_report` | |

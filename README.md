@@ -95,6 +95,12 @@ error, the vehicle is kept with the data that is available, including the
 status snapshot some vehicles have in the vehicle list. Authentication and
 connection errors are raised.
 
+Some EVs (e.g. the 2025 Fiat Grande Panda) report their battery only in the
+older v2 status, the one the web portal reads. When the status of a vehicle
+that may be electric has no state of charge, the v2 status is read as well
+and the more recent battery of the two is used. `raw_info` holds the combined
+status.
+
 ## Remote commands
 
 ```python
@@ -185,7 +191,7 @@ await client.api.send_destination(vin, 45.0703, 7.6869, "Office")
 
 | Area | Methods |
 | --- | --- |
-| Vehicle | `list_vehicles`, `get_vehicle_info`, `get_remote_status`, `get_vehicle_location`, `get_vehicle_health_report`, `get_vehicle_image`, `get_vehicle_equipment`, `get_vehicle_preferences`, `get_stolen_vehicle_status`, `get_vehicle_subscription`, `set_vehicle_nickname` |
+| Vehicle | `list_vehicles`, `get_vehicle_info`, `get_vehicle_info_v2`, `get_remote_status`, `get_vehicle_location`, `get_vehicle_health_report`, `get_vehicle_image`, `get_vehicle_equipment`, `get_vehicle_preferences`, `get_stolen_vehicle_status`, `get_vehicle_subscription`, `set_vehicle_nickname` |
 | Maintenance | `get_maintenance_history`, `get_recommended_maintenance`, `get_recalls`, `dismiss_recalls` |
 | Notifications | `get_vehicle_notifications`, `get_account_notifications` |
 | Remote operations | `command`, `pin_auth`, `get_remote_operation_status`, `get_remote_operation_last_status`, `get_remote_climate_configuration`, `send_destination` |

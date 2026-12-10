@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## 1.0.6
+
+### Added
+
+- `API.get_vehicle_info_v2()`: the v2 vehicle status endpoint, used by the
+  web portal.
+
+### Fixed
+
+- EVs that report their battery only in the v2 vehicle status, such as the
+  2025 Fiat Grande Panda, had no state of charge, range, charging and plug
+  status: their v3 status is almost empty except shortly after a deep
+  refresh. `Client.refresh()` now also reads the v2 status when the status of
+  a vehicle that may be electric (electric fuel type or deep refresh service)
+  has no state of charge, and from then on uses the more recent battery of
+  the two (hass-uconnect#157).
+
+## 1.0.5
 
 ### Changed
 

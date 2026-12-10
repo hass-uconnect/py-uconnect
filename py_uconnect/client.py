@@ -11,7 +11,12 @@ import aiohttp
 
 from .api import API, JSON
 from .brands import Brand
-from .command import Command, resolve_command, schedule_endpoint
+from .command import (
+    COMMAND_DEEP_REFRESH,
+    Command,
+    resolve_command,
+    schedule_endpoint,
+)
 from .exceptions import APIError, CommandTimeoutError
 from .models import (
     ChargingLevel,
@@ -19,6 +24,8 @@ from .models import (
     apply_list_item,
     apply_remote_status,
     apply_vehicle_info,
+    get_float,
+    get_int,
     get_str,
     parse_location,
 )
@@ -27,6 +34,9 @@ _LOGGER = logging.getLogger(__name__)
 
 OPERATION_SUCCEEDED = ("success", "succeeded", "completed", "complete")
 OPERATION_FAILED = ("failure", "failed", "error", "rejected", "timeout")
+
+# Statuses meaning that a vehicle does not support the v2 status endpoint
+STATUS_V2_UNSUPPORTED = (400, 403, 404)
 
 
 def _operation_result(status: str | None) -> bool | None:
@@ -59,6 +69,47 @@ def _notification_result(r: JSON, correlation_id: str) -> bool | None:
     return None
 
 
+def _state_of_charge(r: JSON | None) -> float | None:
+    return get_float(r, "evInfo", "battery", "stateOfCharge")
+
+
+def _may_be_electric(vehicle: Vehicle) -> bool:
+    """Whether the vehicle may have a traction battery: an electric fuel type
+    or the deep refresh, which only exists for EVs and plug-in hybrids"""
+
+    return (vehicle.fuel_type or "").upper() == "E" or vehicle.supports(
+        COMMAND_DEEP_REFRESH
+    )
+
+
+def _merge_status(primary: JSON | None, v2: JSON) -> JSON:
+    """Completes a vehicle status (v3/v4) with the v2 one.
+
+    ``evInfo`` comes from the v2 status unless the primary one has a state of
+    charge at least as recent, ``vehicleInfo`` from the primary status. The
+    keys missing from the chosen section are taken from the other one.
+    """
+
+    if not primary:
+        return v2
+
+    ts, ts_v2 = get_int(primary, "timestamp"), get_int(v2, "timestamp")
+    ev_primary = _state_of_charge(primary) is not None and (ts or 0) >= (ts_v2 or 0)
+
+    merged = dict(primary)
+    for key, primary_wins in (("vehicleInfo", True), ("evInfo", ev_primary)):
+        a, b = primary.get(key), v2.get(key)
+        if isinstance(a, dict) and isinstance(b, dict):
+            merged[key] = b | a if primary_wins else a | b
+        elif isinstance(b, dict):
+            merged[key] = b
+
+    if ts is not None or ts_v2 is not None:
+        merged["timestamp"] = max(t for t in (ts, ts_v2) if t is not None)
+
+    return merged
+
+
 class Client:
     """High-level async Uconnect client.
 
@@ -81,6 +132,9 @@ class Client:
         self.api = API(email, password, pin, brand, session=session, timeout=timeout)
         self.vehicles: dict[str, Vehicle] = {}
         self._info_unsupported: set[str] = set()
+        # Whether the v2 status completes the status of a vehicle (True) or
+        # the vehicle does not support it (False), see _get_vehicle_info_v2
+        self._status_v2: dict[str, bool] = {}
 
     async def __aenter__(self) -> Self:
         return self
@@ -147,6 +201,10 @@ class Client:
             elif isinstance(r, BaseException):
                 raise r
 
+        primary = info if isinstance(info, dict) else None
+        if (info_v2 := await self._get_vehicle_info_v2(vehicle, primary)) is not None:
+            info = _merge_status(primary, info_v2)
+
         if isinstance(info, dict):
             apply_vehicle_info(vehicle, info)
         if isinstance(location, dict):
@@ -156,6 +214,44 @@ class Client:
             apply_remote_status(vehicle, remote)
 
         self.vehicles[vin] = vehicle
+
+    async def _get_vehicle_info_v2(
+        self, vehicle: Vehicle, info: JSON | None
+    ) -> JSON | None:
+        """Gets the v2 status of a vehicle if it is needed to complete ``info``.
+
+        Some EVs report their battery only in the v2 status, the v3 one has
+        it only for a while after a deep refresh. The v2 status is read when
+        the status of a vehicle that may be electric has no state of charge
+        and, once it had one, at every refresh: the more recent of the two is
+        used. Returns None if it is not needed, not supported or has no state
+        of charge.
+        """
+
+        vin = vehicle.vin
+        use = self._status_v2.get(vin)
+        if use is False or (
+            use is None
+            and (_state_of_charge(info) is not None or not _may_be_electric(vehicle))
+        ):
+            return None
+
+        try:
+            r = await self.api.get_vehicle_info_v2(vin)
+        except APIError as err:
+            if err.status in STATUS_V2_UNSUPPORTED:
+                self._status_v2[vin] = False
+            _LOGGER.debug("%s: unable to get the v2 status: %s", vin, err)
+            return None
+
+        if _state_of_charge(r) is None:
+            return None
+
+        if use is None:
+            _LOGGER.debug("%s: completing the status with the v2 status", vin)
+            self._status_v2[vin] = True
+
+        return r
 
     def get_vehicles(self) -> dict[str, Vehicle]:
         """Returns the vehicles loaded by the last :meth:`refresh`"""
