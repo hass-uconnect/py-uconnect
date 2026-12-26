@@ -231,7 +231,7 @@ class Vehicle(_Serializable):
     charging: bool | None = None
     # As reported, e.g. CHARGING or CHARGE_FAULT: the full list is not known
     charging_status: str | None = None
-    # Plugged in, but the vehicle could not charge
+    # The last attempt to charge failed. Still reported once unplugged
     charging_fault: bool | None = None
     charging_level: int | None = None
     charging_level_preference: ChargingLevel | None = None
