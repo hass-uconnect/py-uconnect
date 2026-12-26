@@ -716,6 +716,24 @@ async def test_command_fallback_chain(http: MockSession, api: API) -> None:
     assert [c.json["command"] for c in calls] == ["DEEPREFRESH", "DEEPREFRESH2"]
 
 
+async def test_command_rejected_by_every_variant(http: MockSession, api: API) -> None:
+    reason = "Deep refresh not allowed if the vehicle is not plugged-in"
+    mock_login(http)
+    mock_pin_auth(http)
+    http.post(vehicle_url("v1", "ev/"), status=403, payload={"debugMsg": reason})
+    http.post(vehicle_url("v2", "ev/"), status=403, payload={"debugMsg": reason})
+    http.post(
+        vehicle_url("v2", "ev/"),
+        status=400,
+        payload={"debugMsg": "command must be equal to one of the allowed values"},
+    )
+
+    with pytest.raises(APIError, match=f"HTTP 403: {reason}") as err:
+        await api.command(VIN, COMMAND_DEEP_REFRESH)
+
+    assert err.value.status == 403
+
+
 async def test_command_error_without_fallback(http: MockSession, api: API) -> None:
     mock_login(http)
     mock_pin_auth(http)

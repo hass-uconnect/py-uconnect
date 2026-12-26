@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A command rejected by the API raised the error of the last variant tried
+  instead of the first one, which tells why: the deep refresh of a vehicle that
+  is not plugged in failed with an unexplained HTTP 400. The reason given by the
+  API is now part of the message of `APIError`.
+
 ## 1.0.6
 
 ### Added
