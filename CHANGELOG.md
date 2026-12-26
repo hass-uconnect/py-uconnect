@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Vehicle.charging_status`: the charging status as the vehicle reports it, and
+  `Vehicle.charging_fault`: whether it is `CHARGE_FAULT`, seen on a Fiat
+  500e that was plugged in and could not charge. Until now it could not be told
+  from a vehicle that is just not charging.
+
 ## 1.0.6
 
 ### Added
