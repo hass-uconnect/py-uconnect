@@ -721,7 +721,7 @@ async def test_command_rejected_by_every_variant(http: MockSession, api: API) ->
     mock_login(http)
     mock_pin_auth(http)
     http.post(vehicle_url("v1", "ev/"), status=403, payload={"debugMsg": reason})
-    http.post(vehicle_url("v2", "ev/"), status=403, payload={"debugMsg": reason})
+    http.post(vehicle_url("v2", "ev/"), status=403, payload={"debugMsg": "Second"})
     http.post(
         vehicle_url("v2", "ev/"),
         status=400,
@@ -732,6 +732,20 @@ async def test_command_rejected_by_every_variant(http: MockSession, api: API) ->
         await api.command(VIN, COMMAND_DEEP_REFRESH)
 
     assert err.value.status == 403
+    assert err.value.url is not None and "/v1/" in err.value.url
+
+
+async def test_command_unknown_to_every_variant(http: MockSession, api: API) -> None:
+    mock_login(http)
+    mock_pin_auth(http)
+    http.post(vehicle_url("v1", "ev/"), status=404, payload={"message": "First"})
+    http.post(vehicle_url("v2", "ev/"), status=400, payload={"debugMsg": "Second"})
+    http.post(vehicle_url("v2", "ev/"), status=404, payload={"message": "Third"})
+
+    with pytest.raises(APIError, match="HTTP 404: First") as err:
+        await api.command(VIN, COMMAND_DEEP_REFRESH)
+
+    assert err.value.url is not None and "/v1/" in err.value.url
 
 
 async def test_command_refused_after_an_unknown_variant(

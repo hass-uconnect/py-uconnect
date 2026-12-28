@@ -8,6 +8,9 @@
   instead of the refusal, which tells why: the deep refresh of a vehicle that
   is not plugged in failed with an unexplained HTTP 400. The reason given by the
   API is now part of the message of `APIError`.
+- A command the vehicle refuses is reported as failed right away. The
+  notification has the status `Fail`, which was not recognized: the client
+  polled until the timeout and raised `CommandTimeoutError`.
 
 ## 1.0.7
 
