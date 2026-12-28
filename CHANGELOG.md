@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- A command the vehicle refuses is reported as failed right away. The
+  notification has the status `Fail`, which was not recognized: the client
+  polled until the timeout and raised `CommandTimeoutError`.
+
+## 1.0.7
+
 ### Added
 
 - `Vehicle.charging_status`: the charging status as the vehicle reports it. A

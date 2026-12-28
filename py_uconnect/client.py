@@ -33,7 +33,7 @@ from .models import (
 _LOGGER = logging.getLogger(__name__)
 
 OPERATION_SUCCEEDED = ("success", "succeeded", "completed", "complete")
-OPERATION_FAILED = ("failure", "failed", "error", "rejected", "timeout")
+OPERATION_FAILED = ("fail", "failure", "failed", "error", "rejected", "timeout")
 
 # Statuses meaning that a vehicle does not support the v2 status endpoint
 STATUS_V2_UNSUPPORTED = (400, 403, 404)

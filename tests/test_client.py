@@ -360,7 +360,7 @@ async def test_command_verify_success(http: MockSession, client: Client) -> None
     assert call.json["params"]["targetTemp"] == 20
 
 
-@pytest.mark.parametrize("status", ["FAILURE", "failed", "Rejected"])
+@pytest.mark.parametrize("status", ["FAILURE", "failed", "Fail", "Rejected"])
 async def test_wait_for_operation_failure(
     http: MockSession, client: Client, status: str
 ) -> None:
