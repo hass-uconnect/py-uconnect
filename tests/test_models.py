@@ -194,6 +194,7 @@ def test_vehicle_info_ev() -> None:
     assert v.oil_level is None
 
     assert v.charging is True
+    assert v.charging_status == "CHARGING"
     assert v.charging_level == 2
     assert v.charging_level_preference is ChargingLevel.LEVEL_FIVE
     assert v.plugged_in is True
@@ -216,6 +217,30 @@ def test_vehicle_info_ev() -> None:
     assert v.timestamp_info == datetime.fromtimestamp(1738660203.634, UTC)
 
 
+@pytest.mark.parametrize(
+    ("reported", "status", "charging"),
+    [
+        ("CHARGE_FAULT", "CHARGE_FAULT", False),
+        ("IDLE", "IDLE", False),
+        ("NA", None, None),
+        ("null", None, None),
+        (None, None, None),
+    ],
+)
+def test_charging_status(
+    reported: str | None,
+    status: str | None,
+    charging: bool | None,
+) -> None:
+    info = load_fixture("status_ev.json")
+    info["evInfo"]["battery"]["chargingStatus"] = reported
+    v = Vehicle(vin=EV_VIN)
+    apply_vehicle_info(v, info)
+
+    assert v.charging_status == status
+    assert v.charging is charging
+
+
 def test_vehicle_info_ice() -> None:
     v = Vehicle(vin=ICE_VIN)
     apply_list_item(v, list_item(ICE_VIN))
@@ -230,6 +255,7 @@ def test_vehicle_info_ice() -> None:
     assert v.oil_level == 80
     assert v.ignition_on is True
     assert v.charging is None
+    assert v.charging_status is None
     assert v.charging_level is None
     assert v.plugged_in is None
     # NOT_USED_VALUE
