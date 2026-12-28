@@ -734,6 +734,19 @@ async def test_command_rejected_by_every_variant(http: MockSession, api: API) ->
     assert err.value.status == 403
 
 
+async def test_command_refused_after_an_unknown_variant(
+    http: MockSession, api: API
+) -> None:
+    mock_login(http)
+    mock_pin_auth(http)
+    http.post(vehicle_url("v1", "ev/"), status=404, payload={"message": "Not found"})
+    http.post(vehicle_url("v2", "ev/"), status=403, payload={"debugMsg": "Refused"})
+    http.post(vehicle_url("v2", "ev/"), status=400, payload={"debugMsg": "Unknown"})
+
+    with pytest.raises(APIError, match="HTTP 403: Refused"):
+        await api.command(VIN, COMMAND_DEEP_REFRESH)
+
+
 async def test_command_error_without_fallback(http: MockSession, api: API) -> None:
     mock_login(http)
     mock_pin_auth(http)

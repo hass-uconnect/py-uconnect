@@ -612,9 +612,10 @@ class API:
         ``params`` is sent along, e.g. the target temperature of ``ROHVACON``
         (see :func:`py_uconnect.command.hvac_params`). If the API rejects the
         command with HTTP 400, 403 or 404 and the command has a fallback, the
-        fallback is sent instead. If all of them are rejected, the error of the
-        first one is raised: it is the one that fits the vehicle, the others
-        may only be rejected because the vehicle does not have them.
+        fallback is sent instead. If all of them are rejected, the first HTTP
+        403 is raised, or the first error if there is none: a 403 is a refusal
+        with its reason, a 400 or 404 may only mean that the vehicle does not
+        have this variant.
         """
 
         pin_auth = await self.pin_auth(vin)
@@ -627,7 +628,9 @@ class API:
                 if err.status not in FALLBACK_STATUSES:
                     raise
 
-                rejection = rejection or err
+                if rejection is None or (err.status == 403 != rejection.status):
+                    rejection = err
+
                 if cmd.fallback is None:
                     raise rejection from None
 
