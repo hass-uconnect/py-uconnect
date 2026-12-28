@@ -64,6 +64,16 @@ def _is_expired_token_error(status: int, body: Any) -> bool:
     return "expired" in msg and ("token" in msg or "signature" in msg)
 
 
+def _reason(r: Any) -> str | None:
+    """The reason the API gives for an error, if any"""
+
+    if not isinstance(r, dict):
+        return None
+
+    reason = r.get("debugMsg") or r.get("message")
+    return reason if isinstance(reason, str) else None
+
+
 def _correlation_id(r: JSON, what: str) -> str:
     """Extracts the correlation ID of an accepted asynchronous operation"""
 
@@ -271,8 +281,9 @@ class API:
             )
 
         if status >= 400:
+            reason = _reason(r)
             raise APIError(
-                f"{method} {url.path}: HTTP {status}",
+                f"{method} {url.path}: HTTP {status}{f': {reason}' if reason else ''}",
                 status=status,
                 url=str(url),
                 body=r if r is not None else text,
@@ -601,17 +612,27 @@ class API:
         ``params`` is sent along, e.g. the target temperature of ``ROHVACON``
         (see :func:`py_uconnect.command.hvac_params`). If the API rejects the
         command with HTTP 400, 403 or 404 and the command has a fallback, the
-        fallback is sent instead.
+        fallback is sent instead. If all of them are rejected, the first HTTP
+        403 is raised, or the first error if there is none: a 403 is a refusal
+        with its reason, a 400 or 404 may only mean that the vehicle does not
+        have this variant.
         """
 
         pin_auth = await self.pin_auth(vin)
+        rejection: APIError | None = None
 
         while True:
             try:
                 return await self._send_command(vin, cmd, pin_auth, params)
             except APIError as err:
-                if err.status not in FALLBACK_STATUSES or cmd.fallback is None:
+                if err.status not in FALLBACK_STATUSES:
                     raise
+
+                if rejection is None or (err.status == 403 != rejection.status):
+                    rejection = err
+
+                if cmd.fallback is None:
+                    raise rejection from None
 
                 _LOGGER.info(
                     "%s: command %s (%s) returned HTTP %s, retrying with %s (%s)",
