@@ -8,6 +8,14 @@
   notification has the status `Fail`, which was not recognized: the client
   polled until the timeout and raised `CommandTimeoutError`.
 
+## 1.0.7
+
+### Added
+
+- `Vehicle.charging_status`: the charging status as the vehicle reports it. A
+  Fiat 500e that was plugged in and could not charge gives `CHARGE_FAULT`: until
+  now it could not be told from a vehicle that is just not charging.
+
 ## 1.0.6
 
 ### Added
