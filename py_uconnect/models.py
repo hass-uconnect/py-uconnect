@@ -230,9 +230,9 @@ class Vehicle(_Serializable):
     ev_running: bool | None = None
     charging: bool | None = None
     # As reported, e.g. CHARGING or CHARGE_FAULT: the full list is not known
-    charging_status: str | None = None
+    charging_status: str | None = field(default=None, kw_only=True)
     # The last attempt to charge failed. Still reported once unplugged
-    charging_fault: bool | None = None
+    charging_fault: bool | None = field(default=None, kw_only=True)
     charging_level: int | None = None
     charging_level_preference: ChargingLevel | None = None
     state_of_charge: float | None = None
