@@ -231,8 +231,6 @@ class Vehicle(_Serializable):
     charging: bool | None = None
     # As reported, e.g. CHARGING or CHARGE_FAULT: the full list is not known
     charging_status: str | None = field(default=None, kw_only=True)
-    # The last attempt to charge failed. Still reported once unplugged
-    charging_fault: bool | None = field(default=None, kw_only=True)
     charging_level: int | None = None
     charging_level_preference: ChargingLevel | None = None
     state_of_charge: float | None = None
@@ -367,7 +365,6 @@ def apply_vehicle_info(v: Vehicle, p: dict[str, Any], raw: bool = True) -> None:
     v.battery_state_of_charge = get_str(vi, "batteryInfo", "batteryStateOfCharge")
 
     v.charging = get_eq(batt, "CHARGING", "chargingStatus")
-    v.charging_fault = get_eq(batt, "CHARGE_FAULT", "chargingStatus")
     v.charging_status = (
         get_str(batt, "chargingStatus") if v.charging is not None else None
     )

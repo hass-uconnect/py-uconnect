@@ -195,7 +195,6 @@ def test_vehicle_info_ev() -> None:
 
     assert v.charging is True
     assert v.charging_status == "CHARGING"
-    assert v.charging_fault is False
     assert v.charging_level == 2
     assert v.charging_level_preference is ChargingLevel.LEVEL_FIVE
     assert v.plugged_in is True
@@ -219,20 +218,19 @@ def test_vehicle_info_ev() -> None:
 
 
 @pytest.mark.parametrize(
-    ("reported", "status", "charging", "fault"),
+    ("reported", "status", "charging"),
     [
-        ("CHARGE_FAULT", "CHARGE_FAULT", False, True),
-        ("IDLE", "IDLE", False, False),
-        ("NA", None, None, None),
-        ("null", None, None, None),
-        (None, None, None, None),
+        ("CHARGE_FAULT", "CHARGE_FAULT", False),
+        ("IDLE", "IDLE", False),
+        ("NA", None, None),
+        ("null", None, None),
+        (None, None, None),
     ],
 )
 def test_charging_status(
     reported: str | None,
     status: str | None,
     charging: bool | None,
-    fault: bool | None,
 ) -> None:
     info = load_fixture("status_ev.json")
     info["evInfo"]["battery"]["chargingStatus"] = reported
@@ -241,7 +239,6 @@ def test_charging_status(
 
     assert v.charging_status == status
     assert v.charging is charging
-    assert v.charging_fault is fault
 
 
 def test_vehicle_info_ice() -> None:
@@ -259,7 +256,6 @@ def test_vehicle_info_ice() -> None:
     assert v.ignition_on is True
     assert v.charging is None
     assert v.charging_status is None
-    assert v.charging_fault is None
     assert v.charging_level is None
     assert v.plugged_in is None
     # NOT_USED_VALUE

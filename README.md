@@ -78,7 +78,7 @@ the detailed status, the remote status and the last known location. Fields are
 | --- | --- |
 | General | `vin`, `nickname`, `make`, `model`, `year`, `region`, `sdp`, `image_url`, `fuel_type`, `privacy_mode` |
 | Status | `ignition_on`, `odometer`, `days_to_service`, `distance_to_service`, `distance_to_empty`, `range_gas`, `range_total`, `battery_voltage`, `battery_state_of_charge`, `oil_level`, `fuel_low`, `fuel_amount` (distances have a matching `*_unit` field) |
-| EV | `plugged_in`, `ev_running`, `charging`, `charging_status`, `charging_fault`, `charging_level`, `charging_level_preference`, `state_of_charge`, `time_to_fully_charge_l1`/`_l2`/`_l3`, `ev_head_seat`, `ev_cabin_cond`, `charge_schedules` |
+| EV | `plugged_in`, `ev_running`, `charging`, `charging_status`, `charging_level`, `charging_level_preference`, `state_of_charge`, `time_to_fully_charge_l1`/`_l2`/`_l3`, `ev_head_seat`, `ev_cabin_cond`, `charge_schedules` |
 | Tyres | `wheel_<front/rear>_<left/right>_pressure`, `_pressure_unit`, `_pressure_warning` |
 | Doors, windows | `door_driver_locked`, `door_passenger_locked`, `door_rear_left_locked`, `door_rear_right_locked`, `trunk_locked`, `liftgate_locked`, `window_driver_closed`, `window_passenger_closed`, `window_rear_left_closed`, `window_rear_right_closed`, `sunroof_closed` |
 | Climate | `hvac_on`, `hvac_temperature`, `hvac_temperature_unit` |
